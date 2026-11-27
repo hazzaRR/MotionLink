@@ -58,6 +58,38 @@ public class MotionLinkRepository : IMotionLinkRepository
         });
     }
 
+    public async Task<List<Club>> GetClubsAsync()
+    {
+        await InitialiseAsync();
+        var clubs = await _database!.Table<Club>().OrderBy(club => club.Id).ToListAsync();
+        // Existing installations receive the 3-Iron after the original seeds.
+        int fourthIron = clubs.FindIndex(club => club.Name == "4-Iron");
+        int thirdIron = clubs.FindIndex(club => club.Name == "3-Iron");
+        if (fourthIron >= 0 && thirdIron > fourthIron)
+        {
+            var club = clubs[thirdIron];
+            clubs.RemoveAt(thirdIron);
+            clubs.Insert(fourthIron, club);
+        }
+        return clubs;
+    }
+
+    public async Task UpdateClubsAsync(IReadOnlyList<Club> clubs)
+    {
+        await InitialiseAsync();
+        await _database!.RunInTransactionAsync(connection =>
+        {
+            foreach (var club in clubs)
+            {
+                var updated = connection.Execute(
+                    "UPDATE Clubs SET ShaftLengthInches = ?, IsInBag = ? WHERE Id = ?",
+                    club.ShaftLengthInches, club.IsInBag, club.Id);
+                if (updated != 1)
+                    throw new InvalidOperationException($"Club {club.Id} no longer exists.");
+            }
+        });
+    }
+
     public async Task<int> DeleteSessionAsync(int sessionId, CancellationToken stoppingToken = default)
     {
         await InitialiseAsync(stoppingToken);
@@ -169,12 +201,21 @@ public class MotionLinkRepository : IMotionLinkRepository
             await database.CreateTableAsync<Club>();
             await database.RunInTransactionAsync(connection =>
             {
-                if (connection.Table<Club>().Count() != 0) return;
+                if (connection.Table<Club>().Count() != 0)
+                {
+                    if (!connection.Table<Club>().Any(club => club.Name == "3-Iron"))
+                        connection.Insert(new Club
+                        {
+                            Name = "3-Iron", Category = "Iron", ShaftLengthInches = 39, IsInBag = false
+                        });
+                    return;
+                }
 
                 connection.InsertAll(new Club[]
                 {
                     new() { Name = "Driver", Category = "Wood", ShaftLengthInches = 45.5 },
                     new() { Name = "3-Wood", Category = "Wood", ShaftLengthInches = 43 },
+                    new() { Name = "3-Iron", Category = "Iron", ShaftLengthInches = 39, IsInBag = false },
                     new() { Name = "4-Iron", Category = "Iron", ShaftLengthInches = 38.5 },
                     new() { Name = "5-Iron", Category = "Iron", ShaftLengthInches = 38 },
                     new() { Name = "6-Iron", Category = "Iron", ShaftLengthInches = 37.5 },

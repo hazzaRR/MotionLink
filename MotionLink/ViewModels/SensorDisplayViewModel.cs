@@ -31,12 +31,17 @@ public partial class SensorDisplayViewModel : BaseViewModel
     private Club? _selectedClub;
 
     [ObservableProperty]
-    private bool _isRightHanded = Preferences.Default.Get("SwingRightHanded", true);
+    private bool _isRightHanded = UserProfile.Load().IsRightHanded;
 
     [ObservableProperty]
     private Swing? _lastSavedSwing;
 
-    partial void OnIsRightHandedChanged(bool value) => Preferences.Default.Set("SwingRightHanded", value);
+    public string? LastSwingForceDisplay => LastSavedSwing is { } swing
+        ? $"Swing peak {UserProfile.FormatAcceleration(swing.PeakGForce)}"
+        : null;
+
+    partial void OnIsRightHandedChanged(bool value) => UserProfile.SaveHandedness(value);
+    partial void OnLastSavedSwingChanged(Swing? value) => OnPropertyChanged(nameof(LastSwingForceDisplay));
 
     public SensorDisplayViewModel(ILogger<SensorDisplayViewModel> logger, IBleService bleService,
         IMotionLinkRepository repo, INavigationService navigationService)
@@ -63,7 +68,11 @@ public partial class SensorDisplayViewModel : BaseViewModel
     {
         try
         {
+            OnPropertyChanged(nameof(LastSavedSwing));
+            OnPropertyChanged(nameof(LastSwingForceDisplay));
             if (IsCapturing) return;
+
+            IsRightHanded = UserProfile.Load().IsRightHanded;
 
             int? selectedId = SelectedClub?.Id;
             Clubs = await _repo.GetBagClubsAsync();
@@ -156,6 +165,7 @@ public partial class SensorDisplayViewModel : BaseViewModel
             await _repo.UpdateSessionAsync(sessionId, $"session-{endTime}", endTime);
             _currentSessionId = null;
             IsCapturing = false;
+            await InitializeAsync();
         }
         catch (Exception ex)
         {

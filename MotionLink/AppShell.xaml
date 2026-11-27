@@ -23,6 +23,9 @@
                 Route="HistoryView"
                 ContentTemplate="{DataTemplate views:HistoryView}" />
         </Tab>
+        <Tab Title="Profile" Icon="golf_ball_tee.png">
+            <ShellContent Route="ProfileView" ContentTemplate="{DataTemplate views:ProfileView}" />
+        </Tab>
         <!-- <Tab Title="Sync" Icon="chart_line.png">
             <ShellContent
                 ContentTemplate="{DataTemplate views:TelemetryEndpointView}" />

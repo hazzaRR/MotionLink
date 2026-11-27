@@ -87,6 +87,7 @@ namespace MotionLink
             builder.Services.AddSingleton<PeripheralConnectViewModel>();
             builder.Services.AddSingleton<SensorDisplayViewModel>();
             builder.Services.AddScoped<HistoryViewModel>();
+            builder.Services.AddTransient<ProfileViewModel>();
             builder.Services.AddScoped<SessionDetailViewModel>();
             builder.Services.AddTransient<SwingDetailViewModel>();
             builder.Services.AddScoped<TelemetryEndpointViewModel>();
@@ -98,6 +99,7 @@ namespace MotionLink
             builder.Services.AddScoped<PeripheralConnectView>();
             builder.Services.AddScoped<SensorDisplayView>();
             builder.Services.AddScoped<HistoryView>();
+            builder.Services.AddTransient<ProfileView>();
             builder.Services.AddScoped<SessionDetailPage>();
             builder.Services.AddTransient<SwingDetailPage>();
             builder.Services.AddScoped<TelemetryEndpointView>();

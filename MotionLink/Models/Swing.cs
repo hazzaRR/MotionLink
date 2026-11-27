@@ -29,7 +29,7 @@ public class Swing
 
     [Ignore]
     public string? ClubheadSpeedDisplay => ClubheadSpeedMps is double speed
-        ? $"Estimated clubhead speed  {speed / 0.44704:F1} mph"
+        ? $"Estimated clubhead speed  {UserProfile.FormatSpeed(speed)}"
         : null;
 
     [Ignore]

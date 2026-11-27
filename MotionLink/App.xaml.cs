@@ -1,3 +1,4 @@
+using MotionLink.Models;
 using MotionLink.Services;
 
 namespace MotionLink
@@ -14,6 +15,7 @@ namespace MotionLink
 
         protected override Window CreateWindow(IActivationState? activationState)
         {
+            UserProfile.Load().ApplyTheme();
             var window = new Window(new AppShell());
             window.Activated += (_, _) => _bleService.SetForeground(true);
             window.Resumed += (_, _) => _bleService.SetForeground(true);
