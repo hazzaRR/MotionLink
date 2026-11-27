@@ -134,6 +134,7 @@ public partial class BleService : ObservableObject, IBleService
                     }
 
                     var packet = _packetProcessingService.ParseData(data);
+                    SwingProcessingService.ProcessPacket(packet);
                     if (packet.SensorTimestampMs is long timestamp)
                     {
                         if (previousTimestamp is long previous)
@@ -155,7 +156,6 @@ public partial class BleService : ObservableObject, IBleService
                         }
                     }
 
-                    SwingProcessingService.ProcessPacket(packet);
                     var (currentG, currentRotation) = _packetProcessingService.CalculateStats(packet);
                     peakG = Math.Max(peakG, currentG);
                     peakRotation = Math.Max(peakRotation, currentRotation);

@@ -2,7 +2,7 @@
 using LiveChartsCore;
 using MotionLink.Models;
 namespace MotionLink.Services;
-public interface ILiveChartService
+public interface ILiveChartService : System.ComponentModel.INotifyPropertyChanged
 {
     ISeries[] AccelSeries { get; }
     ISeries[] GyroSeries { get; }

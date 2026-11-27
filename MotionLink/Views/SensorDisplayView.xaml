@@ -59,7 +59,7 @@
                     </HorizontalStackLayout>
 
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="{Binding LastSavedSwing.ClubheadSpeedDisplay}" />
+                        <Label Text="{Binding LastSwingSpeedDisplay}" />
                         <Label Text="{Binding LastSavedSwing.TempoRatio, StringFormat='Tempo {0:F2}:1', TargetNullValue=''}" />
                         <Label Text="{Binding LastSavedSwing.FaceAngleDisplay}" />
                         <Label Text="{Binding LastSwingForceDisplay}" />
@@ -77,7 +77,7 @@
                         <Frame Style="{StaticResource StatCard}" WidthRequest="160" Margin="0,0,0,10">
                             <VerticalStackLayout HorizontalOptions="Center">
                                 <Label Text="MAX FORCE" FontSize="12" TextColor="Gray" HorizontalOptions="Center" />
-                                <Label Text="{Binding BleService.LiveChartService.PeakGForce, StringFormat='{0:F1} G'}"
+                                <Label Text="{Binding LivePeakForceDisplay}"
                                        FontSize="24" FontAttributes="Bold" TextColor="#F44336" />
                             </VerticalStackLayout>
                         </Frame>
@@ -116,6 +116,24 @@
                             IsVisible="{Binding IsCapturing}"
                             BackgroundColor="#D32F2F" CornerRadius="25" HeightRequest="50" />
 
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="8"
+                                     IsVisible="{Binding IsCapturing, Converter={StaticResource InvertedBoolConverter}}"
+                                     IsEnabled="{Binding DiagnosticsBusy, Converter={StaticResource InvertedBoolConverter}}">
+                    <Label Text="Telemetry diagnostics" FontSize="18" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Capture raw telemetry in the next session" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding CaptureDiagnostics}" />
+                    </Grid>
+                    <Label Text="Keeps the first 24,000 samples and replaces the previous local capture." FontSize="12" />
+                    <Label Text="{Binding DiagnosticStatus}" />
+                    <Button Text="Export last capture" Command="{Binding ExportDiagnosticsCommand}"
+                            IsEnabled="{Binding HasDiagnosticCapture}" />
+                    <Button Text="Replay last capture" Command="{Binding ReplayDiagnosticsCommand}"
+                            IsEnabled="{Binding HasDiagnosticCapture}" />
+                    <Button Text="Open and replay a capture" Command="{Binding ImportDiagnosticsCommand}" />
+                    <Label Text="{Binding ReplayReport}" />
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>

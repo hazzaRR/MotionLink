@@ -13,6 +13,7 @@ public partial class SensorDisplayViewModel : BaseViewModel
     private readonly IMotionLinkRepository _repo;
     private readonly INavigationService _navigationService;
     private readonly SemaphoreSlim _sessionGate = new(1, 1);
+    private readonly DiagnosticCaptureStore _diagnostics = new();
     private int? _currentSessionId;
 
     [ObservableProperty]
@@ -36,12 +37,25 @@ public partial class SensorDisplayViewModel : BaseViewModel
     [ObservableProperty]
     private Swing? _lastSavedSwing;
 
+    [ObservableProperty] private bool _captureDiagnostics;
+    [ObservableProperty] private bool _hasDiagnosticCapture;
+    [ObservableProperty] private string? _diagnosticStatus;
+    [ObservableProperty] private string? _replayReport;
+    [ObservableProperty] private bool _diagnosticsBusy;
+
+    public string LivePeakForceDisplay => UserProfile.FormatAcceleration(BleService.LiveChartService.PeakGForce);
+    public string? LastSwingSpeedDisplay => LastSavedSwing?.ClubheadSpeedDisplay;
+
     public string? LastSwingForceDisplay => LastSavedSwing is { } swing
         ? $"Swing peak {UserProfile.FormatAcceleration(swing.PeakGForce)}"
         : null;
 
     partial void OnIsRightHandedChanged(bool value) => UserProfile.SaveHandedness(value);
-    partial void OnLastSavedSwingChanged(Swing? value) => OnPropertyChanged(nameof(LastSwingForceDisplay));
+    partial void OnLastSavedSwingChanged(Swing? value)
+    {
+        OnPropertyChanged(nameof(LastSwingSpeedDisplay));
+        OnPropertyChanged(nameof(LastSwingForceDisplay));
+    }
 
     public SensorDisplayViewModel(ILogger<SensorDisplayViewModel> logger, IBleService bleService,
         IMotionLinkRepository repo, INavigationService navigationService)
@@ -57,6 +71,12 @@ public partial class SensorDisplayViewModel : BaseViewModel
                     LastSavedSwing = swing;
             });
 
+        bleService.LiveChartService.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ILiveChartService.PeakGForce))
+                OnPropertyChanged(nameof(LivePeakForceDisplay));
+        };
+
         bleService.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(IBleService.IsConnected) && !bleService.IsConnected)
@@ -68,7 +88,9 @@ public partial class SensorDisplayViewModel : BaseViewModel
     {
         try
         {
-            OnPropertyChanged(nameof(LastSavedSwing));
+            HasDiagnosticCapture = _diagnostics.HasCapture;
+            OnPropertyChanged(nameof(LivePeakForceDisplay));
+            OnPropertyChanged(nameof(LastSwingSpeedDisplay));
             OnPropertyChanged(nameof(LastSwingForceDisplay));
             if (IsCapturing) return;
 
@@ -91,6 +113,97 @@ public partial class SensorDisplayViewModel : BaseViewModel
     private Task NavigateToConnect() => _navigationService.NavigateToConnect();
 
     [RelayCommand]
+    private Task ExportDiagnostics() => RunDiagnosticActionAsync(async () =>
+    {
+        string file = await _diagnostics.PrepareShareAsync();
+        await Share.Default.RequestAsync(new ShareFileRequest
+        {
+            Title = "Export raw MotionLink telemetry",
+            File = new ShareFile(file, "application/json")
+        });
+    });
+
+    [RelayCommand]
+    private Task ReplayDiagnostics() => RunDiagnosticActionAsync(async () =>
+    {
+        await ShowReplayAsync(await _diagnostics.ReadLastAsync());
+    });
+
+    [RelayCommand]
+    private Task ImportDiagnostics() => RunDiagnosticActionAsync(async () =>
+    {
+        var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Open a MotionLink telemetry export" });
+        if (file is null) return;
+
+        await using var stream = await file.OpenReadAsync();
+        await ShowReplayAsync(await _diagnostics.ReadAsync(stream));
+    });
+
+    private async Task RunDiagnosticActionAsync(Func<Task> action)
+    {
+        if (DiagnosticsBusy || IsCapturing) return;
+
+        DiagnosticsBusy = true;
+        DiagnosticStatus = null;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            DiagnosticStatus = "Could not open, replay, or share this telemetry capture.";
+            _logger.LogError(ex, "Diagnostic action failed");
+        }
+        finally
+        {
+            DiagnosticsBusy = false;
+        }
+    }
+
+    private async Task ShowReplayAsync(DiagnosticCapture capture)
+    {
+        ReplayReport = null;
+        var result = await Task.Run(() => BleService.SwingProcessingService.Replay(capture));
+        const int eventLimit = 60;
+        var lines = new List<string>
+        {
+            $"{capture.Samples.Length:N0} samples · {result.CompletedSwings} completed swings",
+            $"Waiting for at end: {result.WaitingFor}"
+        };
+        if (result.Events.LastOrDefault(entry => entry.Message.Contains(" missed:", StringComparison.Ordinal)) is { } lastMiss)
+            lines.Add($"Last missed phase at {lastMiss.ElapsedMs / 1000:F3}s · {lastMiss.Message}");
+        if (capture.Truncated) lines.Add("Capture reached its sample limit.");
+        if (result.Events.Count > eventLimit) lines.Add($"Showing the last {eventLimit} events.");
+        lines.AddRange(result.Events.TakeLast(eventLimit)
+            .Select(entry => $"{entry.ElapsedMs / 1000:F3}s  {entry.Message}"));
+        ReplayReport = string.Join(Environment.NewLine, lines);
+    }
+
+    private async Task SaveDiagnosticCaptureAsync()
+    {
+        var capture = BleService.SwingProcessingService.TakeDiagnosticCapture();
+        if (capture is null) return;
+        if (capture.Samples.Length == 0)
+        {
+            DiagnosticStatus = "This session received no telemetry.";
+            return;
+        }
+
+        try
+        {
+            await _diagnostics.SaveAsync(capture);
+            HasDiagnosticCapture = true;
+            DiagnosticStatus = $"Saved {capture.Samples.Length:N0} raw samples.";
+            if (capture.Truncated) DiagnosticStatus += " The capture reached its sample limit.";
+        }
+        catch (Exception ex)
+        {
+            DiagnosticStatus = "Could not save the raw telemetry capture.";
+            _logger.LogError(ex, "Could not save diagnostic capture");
+        }
+    }
+
+    [RelayCommand]
     private async Task CaptureData()
     {
         await _sessionGate.WaitAsync();
@@ -110,18 +223,21 @@ public partial class SensorDisplayViewModel : BaseViewModel
             var sessionId = await _repo.CreateSessionAsync(DateTime.Now);
             try
             {
-                BleService.SwingProcessingService.StartCapture(sessionId, club, isRightHanded);
+                BleService.SwingProcessingService.StartCapture(sessionId, club, isRightHanded, CaptureDiagnostics);
                 await BleService.SetRecordingAsync(peripheral, true);
                 if (!ReferenceEquals(peripheral, BleService.ConnectedPeripheral))
                     throw new InvalidOperationException("Sensor disconnected during session startup.");
 
                 LastSavedSwing = null;
+                ReplayReport = null;
+                DiagnosticStatus = null;
                 _currentSessionId = sessionId;
                 IsCapturing = true;
             }
             catch
             {
                 await BleService.SwingProcessingService.StopCaptureAsync();
+                BleService.SwingProcessingService.TakeDiagnosticCapture();
                 await _repo.DeleteSessionAsync(sessionId);
                 throw;
             }
@@ -158,6 +274,7 @@ public partial class SensorDisplayViewModel : BaseViewModel
                 BleService.RecoverConnection();
             }
 
+            await SaveDiagnosticCaptureAsync();
             var failedWrites = await writes;
             if (failedWrites > 0)
                 CaptureError = $"Could not save {failedWrites} detected swing(s).";

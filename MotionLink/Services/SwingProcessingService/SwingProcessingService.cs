@@ -23,6 +23,12 @@ public partial class SwingProcessingService : ISwingProcessingService
     private ImuPacket? _addressSample;
     private ImuPacket? _impactSample;
 
+    private List<DiagnosticSample>? _diagnosticSamples;
+    private DateTime _diagnosticStartUtc;
+    private bool _diagnosticTruncated;
+    private List<DiagnosticEvent>? _replayEvents;
+    private int _replaySwingCount;
+
     public event Action<Swing>? SwingSaved;
     private ImuPacket? _previous;
     private double _elapsedMs;
@@ -46,6 +52,8 @@ public partial class SwingProcessingService : ISwingProcessingService
         lock (_gate)
         {
             _club = null;
+            _diagnosticSamples = null;
+            _diagnosticTruncated = false;
             _sessionId = sessionId;
             _previous = null;
             _elapsedMs = 0;
@@ -61,6 +69,54 @@ public partial class SwingProcessingService : ISwingProcessingService
             _club = (club.Id, club.Name, club.ShaftLengthInches, isRightHanded);
         }
     }
+
+    public void StartCapture(int sessionId, Club club, bool isRightHanded, bool captureDiagnostics)
+    {
+        lock (_gate)
+        {
+            StartCapture(sessionId, club, isRightHanded);
+            if (captureDiagnostics)
+            {
+                _diagnosticStartUtc = DateTime.UtcNow;
+                _diagnosticSamples = [];
+            }
+        }
+    }
+
+    public DiagnosticCapture? TakeDiagnosticCapture()
+    {
+        lock (_gate)
+        {
+            if (_sessionId is not null || _diagnosticSamples is not { } samples) return null;
+
+            _diagnosticSamples = null;
+            return new DiagnosticCapture(DiagnosticCapture.CurrentVersion, _diagnosticStartUtc,
+                _diagnosticTruncated, samples.ToArray());
+        }
+    }
+
+    public DiagnosticReplayResult Replay(DiagnosticCapture capture)
+    {
+        var detector = new SwingProcessingService(_repository, _logger)
+        {
+            _replayEvents = []
+        };
+        detector.StartCapture(0);
+        foreach (var sample in capture.Samples)
+            detector.ProcessPacket(sample.ToPacket());
+
+        string waitingFor = detector._phase switch
+        {
+            Phase.Address => "Takeaway (rotation ≥ 65°/s)",
+            Phase.Backswing => "Top (gyroscope reversal)",
+            Phase.Downswing => "Impact (an acceleration spike during the downswing)",
+            Phase.FollowThrough => "Finish (settling after impact)",
+            _ => "Address (a steady hold of at least 0.5 seconds)"
+        };
+        return new DiagnosticReplayResult(detector._replaySwingCount, waitingFor, detector._replayEvents);
+    }
+
+    private void TracePhase(string message) => _replayEvents?.Add(new DiagnosticEvent(_elapsedMs, message));
 
     public async Task<int> StopCaptureAsync()
     {
@@ -83,6 +139,14 @@ public partial class SwingProcessingService : ISwingProcessingService
         {
             if (_sessionId is not int sessionId) return;
 
+            if (_diagnosticSamples is { } samples)
+            {
+                if (samples.Count < DiagnosticCapture.MaxSamples)
+                    samples.Add(new DiagnosticSample(packet));
+                else
+                    _diagnosticTruncated = true;
+            }
+
             var previous = _previous;
             double deltaMs = 0;
             if (previous is not null)
@@ -93,11 +157,16 @@ public partial class SwingProcessingService : ISwingProcessingService
                     deltaMs = (packet.TimeStamp - previous.TimeStamp).TotalMilliseconds;
 
                 if (deltaMs <= 0 || deltaMs > int.MaxValue) return;
-                if (deltaMs > 30) ResetDetection();
+
 
                 // Keep the waveform on the sensor clock even if notifications arrive irregularly.
                 packet.TimeStamp = previous.TimeStamp.AddMilliseconds(deltaMs);
                 _elapsedMs += deltaMs;
+                if (deltaMs > 30)
+                {
+                    if (_replayEvents is not null) TracePhase($"Timing gap ({deltaMs:F0} ms). Waiting for address again.");
+                    ResetDetection();
+                }
             }
             _previous = packet;
 
@@ -119,6 +188,7 @@ public partial class SwingProcessingService : ISwingProcessingService
                         _takeawayMs = _elapsedMs;
                         _takeawayTime = packet.TimeStamp;
                         _phase = Phase.Backswing;
+                        TracePhase("Takeaway detected.");
                     }
                     else if (rotation <= 20)
                     {
@@ -130,6 +200,7 @@ public partial class SwingProcessingService : ISwingProcessingService
                     }
                     else if (_elapsedMs - _addressMs > 1000)
                     {
+                        TracePhase("Takeaway missed: movement stayed below the takeaway threshold.");
                         ResetDetection();
                         ObserveAddress(packet, rotation);
                     }
@@ -137,19 +208,26 @@ public partial class SwingProcessingService : ISwingProcessingService
 
                 case Phase.Backswing:
                     if (_elapsedMs - _takeawayMs > 2000)
+                    {
+                        TracePhase("Top missed: no rotation reversal within 2 seconds of takeaway.");
                         ResetDetection();
+                    }
                     else if (_elapsedMs - _takeawayMs >= 150 && Vector3.Dot(gyro, _swingAxis) <= 0)
                     {
                         _topMs = _elapsedMs;
                         _topTime = packet.TimeStamp;
                         _phase = Phase.Downswing;
+                        TracePhase("Top detected.");
                     }
                     break;
 
                 case Phase.Downswing:
                     double downswingMs = _elapsedMs - _topMs;
                     if (downswingMs > 350)
+                    {
+                        TracePhase("Impact missed: no sample met 4 g and a rise of 0.5 g/ms in the 200–350 ms impact window.");
                         ResetDetection();
+                    }
                     else if (downswingMs >= 200 && previous is not null &&
                              (Acceleration(packet) - Acceleration(previous)) / deltaMs >= 0.5 &&
                              Acceleration(packet) >= 4)
@@ -159,6 +237,7 @@ public partial class SwingProcessingService : ISwingProcessingService
                         _impactTime = packet.TimeStamp;
                         _impactSample = packet;
                         _phase = Phase.FollowThrough;
+                        TracePhase("Impact detected.");
                     }
                     break;
 
@@ -201,10 +280,19 @@ public partial class SwingProcessingService : ISwingProcessingService
         _addressSample = packet;
         _addressMs = _elapsedMs;
         _phase = Phase.Address;
+        TracePhase("Address detected.");
     }
 
     private void CompleteSwing(int sessionId, DateTime finishTime)
     {
+        if (_replayEvents is not null)
+        {
+            _replaySwingCount++;
+            TracePhase("Finish detected. Swing completed.");
+            ResetDetection();
+            return;
+        }
+
         var swing = new Swing
         {
             SessionId = sessionId,
