@@ -62,7 +62,7 @@
                         <Label Text="{Binding LastSavedSwing.ClubheadSpeedDisplay}" />
                         <Label Text="{Binding LastSavedSwing.TempoRatio, StringFormat='Tempo {0:F2}:1', TargetNullValue=''}" />
                         <Label Text="{Binding LastSavedSwing.FaceAngleDisplay}" />
-                        <Label Text="{Binding LastSavedSwing.PeakGForce, StringFormat='Swing peak {0:F1} g', TargetNullValue=''}" />
+                        <Label Text="{Binding LastSwingForceDisplay}" />
                     </VerticalStackLayout>
 
                     <FlexLayout JustifyContent="SpaceBetween" Wrap="Wrap">

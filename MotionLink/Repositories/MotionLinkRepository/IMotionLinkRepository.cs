@@ -15,5 +15,7 @@ public interface IMotionLinkRepository
     Task<List<ImuPacket>> GetRawSwingDataAsync(int swingId, CancellationToken stoppingToken = default);
     Task SaveDetectedSwingAsync(Swing swing);
     Task<List<Club>> GetBagClubsAsync();
+    Task<List<Club>> GetClubsAsync();
+    Task UpdateClubsAsync(IReadOnlyList<Club> clubs);
     Task<int> CreateSwingAsync(int sessionId, double peakGForce, double PeakRotation, List<ImuPacket> data, CancellationToken stoppingToken = default);
 }

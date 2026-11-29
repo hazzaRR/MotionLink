@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<views:BaseContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:MotionLink.Views"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    x:Class="MotionLink.Views.ProfileView"
+    Title="Profile">
+
+    <views:BaseContentPage.Resources>
+        <toolkit:InvertedBoolConverter x:Key="InverseBool" />
+    </views:BaseContentPage.Resources>
+
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="20" Spacing="12"
+                                 IsEnabled="{Binding SaveCommand.IsRunning, Converter={StaticResource InverseBool}}">
+                <Label Text="Display name" />
+                <Entry Text="{Binding DisplayName}" MaxLength="80" />
+                <Label Text="Region" />
+                <Entry Text="{Binding Region}" MaxLength="80" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="Right-handed" VerticalOptions="Center" />
+                    <Switch Grid.Column="1" IsToggled="{Binding IsRightHanded}" />
+                </Grid>
+                <Label Text="Theme" />
+                <Picker ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme}" />
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                    <Label Text="Speed unit" />
+                    <Label Grid.Column="1" Text="Acceleration unit" />
+                    <Picker Grid.Row="1" ItemsSource="{Binding SpeedUnits}" SelectedItem="{Binding SpeedUnit}" />
+                    <Picker Grid.Row="1" Grid.Column="1" ItemsSource="{Binding AccelerationUnits}"
+                            SelectedItem="{Binding AccelerationUnit}" />
+                </Grid>
+
+                <Label Text="Golf bag" FontSize="20" FontAttributes="Bold" Margin="0,10,0,0" />
+                <Grid ColumnDefinitions="*,90,56" ColumnSpacing="8">
+                    <Label Text="Club" />
+                    <Label Grid.Column="1" Text="Shaft (in)" HorizontalTextAlignment="End" />
+                    <Label Grid.Column="2" Text="In bag" HorizontalTextAlignment="Center" />
+                </Grid>
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Clubs}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnDefinitions="*,90,56" ColumnSpacing="8" MinimumHeightRequest="48">
+                                <Label Text="{Binding Name}" VerticalOptions="Center" />
+                                <Entry Grid.Column="1" Text="{Binding ShaftLength}" Keyboard="Numeric"
+                                       HorizontalTextAlignment="End" SemanticProperties.Description="{Binding Name, StringFormat='{}{0} shaft length in inches'}" />
+                                <CheckBox Grid.Column="2" IsChecked="{Binding IsInBag}"
+                                          HorizontalOptions="Center" VerticalOptions="Center"
+                                          SemanticProperties.Description="{Binding Name, StringFormat='{}{0} in bag'}" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Padding="20,8,20,16" Spacing="6">
+            <Label Text="{Binding Status}" />
+            <Button Text="Save profile and bag" Command="{Binding SaveCommand}" IsEnabled="{Binding IsReady}" />
+        </VerticalStackLayout>
+    </Grid>
+</views:BaseContentPage>
