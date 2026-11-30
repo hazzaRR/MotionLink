@@ -2,7 +2,7 @@ using MotionLink.ViewModels;
 
 namespace MotionLink.Views;
 
-public partial class SensorDisplayView : BaseContentPage
+public partial class SensorDisplayView
 {
 	public SensorDisplayView(SensorDisplayViewModel sensorDisplayViewModel)
 	{

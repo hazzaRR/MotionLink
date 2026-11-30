@@ -3,7 +3,7 @@ using MotionLink.Services;
 
 namespace MotionLink
 {
-    public partial class App : Application
+    public partial class App
     {
         private readonly IBleService _bleService;
 

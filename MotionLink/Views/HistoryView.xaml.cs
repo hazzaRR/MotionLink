@@ -2,7 +2,7 @@ using MotionLink.ViewModels;
 
 namespace MotionLink.Views;
 
-public partial class HistoryView : BaseContentPage
+public partial class HistoryView
 {
 	public HistoryView(HistoryViewModel historyViewModel)
 	{

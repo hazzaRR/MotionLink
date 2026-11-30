@@ -2,7 +2,7 @@ using MotionLink.ViewModels;
 
 namespace MotionLink.Views;
 
-public partial class SessionDetailPage : BaseContentPage
+public partial class SessionDetailPage
 {
 	public SessionDetailPage(SessionDetailViewModel vm)
 	{

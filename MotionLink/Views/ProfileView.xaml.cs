@@ -2,7 +2,7 @@ using MotionLink.ViewModels;
 
 namespace MotionLink.Views;
 
-public partial class ProfileView : BaseContentPage
+public partial class ProfileView
 {
     public ProfileView(ProfileViewModel viewModel)
     {

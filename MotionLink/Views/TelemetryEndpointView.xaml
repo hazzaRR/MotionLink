@@ -1,11 +1,8 @@
-<?xml version="1.0" encoding="utf-8" ?>
 <views:BaseContentPage
     xmlns:views="clr-namespace:MotionLink.Views"
-     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="MotionLink.Views.TelemetryEndpointView"
-             x:Name="telemPage"
-             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit">
+    x:Class="MotionLink.Views.TelemetryEndpointView"
+    x:Name="telemPage"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit">
 
 
 <views:BaseContentPage.Resources>
@@ -25,7 +22,7 @@
                    Placeholder="Enter URL" />
             <Button Text="Disconnect"
             IsVisible="{Binding IsDeviceConnected}"
-            Command="{Binding BindingContext.DisconnectCommand, Source={x:Reference thisPage}}"
+            Command="{Binding BindingContext.DisconnectCommand, Source={x:Reference telemPage}}"
             CommandParameter="{Binding BleService.ConnectedPeripheral}" />
 
     </VerticalStackLayout>
