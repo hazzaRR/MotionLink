@@ -35,6 +35,12 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
     private Swing? _selectedSwing;
 
     [ObservableProperty]
+    private SwingReplay? _replay;
+
+    [ObservableProperty]
+    private SwingReplay? _referenceReplay;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanChooseComparison))]
     private ComparisonChoice[] _comparisonChoices = [];
 
@@ -141,6 +147,8 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
             return;
 
         SelectedSwing = swing;
+        ReferenceReplay = null;
+        Replay = swing is null ? null : SwingReplay.Create(swing);
         _comparisonRequest++;
         _comparison = null;
         ComparisonChoices = [];
@@ -220,6 +228,7 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
             return;
 
         int request = ++_comparisonRequest;
+        ReferenceReplay = null;
         if (_comparison is not null)
         {
             _comparison = null;
@@ -244,6 +253,7 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
             }
 
             _comparison = trace;
+            ReferenceReplay = SwingReplay.Create(reference);
             ComparisonMessage = null;
             BuildTimeline(current);
         }

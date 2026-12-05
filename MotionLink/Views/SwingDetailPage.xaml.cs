@@ -10,6 +10,12 @@ public partial class SwingDetailPage : BaseContentPage
         InitializeComponent();
     }
 
+    protected override void OnDisappearing()
+    {
+        OrientationReplay.Pause();
+        base.OnDisappearing();
+    }
+
     private void OnSensorDataClicked(object? sender, EventArgs e)
     {
         SensorDataContent.IsVisible = !SensorDataContent.IsVisible;
