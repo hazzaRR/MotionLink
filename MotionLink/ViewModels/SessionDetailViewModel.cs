@@ -51,7 +51,7 @@ public partial class SessionDetailViewModel : BaseViewModel, IQueryAttributable
         {
             SelectedSession = await _repo.GetSessionByIdAsync((int)Id);
 
-            Swings = SelectedSession?.Swings?.ToObservableCollection();
+            Swings = SelectedSession?.Swings?.ToObservableCollection() ?? [];
         }
         //await Loading(
         //    async () =>

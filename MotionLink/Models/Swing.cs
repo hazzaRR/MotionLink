@@ -28,8 +28,29 @@ public class Swing
     public double? FaceAngleDriftDeg { get; set; }
 
     [Ignore]
-    public string? ClubheadSpeedDisplay => ClubheadSpeedMps is double speed
-        ? $"Estimated clubhead speed  {UserProfile.FormatSpeed(speed)}"
+    public string ClubDisplay => string.IsNullOrWhiteSpace(ClubName) ? "Club not recorded" : ClubName;
+
+    [Ignore]
+    public string PeakAccelerationDisplay => UserProfile.FormatAcceleration(PeakGForce);
+
+    [Ignore]
+    public string? ClubheadSpeedValue => ClubheadSpeedMps is double speed ? UserProfile.FormatSpeed(speed) : null;
+
+    [Ignore]
+    public bool HasClubheadSpeed => ClubheadSpeedMps.HasValue;
+
+    [Ignore]
+    public bool HasTempo => TempoRatio is double ratio && double.IsFinite(ratio) && ratio > 0;
+
+    [Ignore]
+    public string? TempoDisplay => HasTempo ? $"{TempoRatio:F2}:1" : null;
+
+    [Ignore]
+    public bool HasSwingSummary => HasClubheadSpeed || HasTempo;
+
+    [Ignore]
+    public string? ClubheadSpeedDisplay => ClubheadSpeedValue is string speed
+        ? $"Estimated clubhead speed  {speed}"
         : null;
 
     [Ignore]

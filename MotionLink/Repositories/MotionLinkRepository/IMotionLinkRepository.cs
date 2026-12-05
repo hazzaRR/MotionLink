@@ -7,6 +7,7 @@ public interface IMotionLinkRepository
     Task InitialiseAsync(CancellationToken stoppingToken = default);
     Task<List<SessionOverview>> GetSessionsAsync(CancellationToken stoppingToken = default);
     Task<Swing?> GetSwingByIdAsync(int id, CancellationToken stoppingToken = default);
+    Task<List<Swing>> GetComparableSwingsAsync(Swing swing);
     Task<int> CreateSessionAsync(DateTime dateStart, CancellationToken stoppingToken = default);
     Task<Session?> GetSessionByIdAsync(int id, CancellationToken stoppingToken = default);
     Task<Session?> UpdateSessionAsync(int id, string name, DateTime dateEnd, CancellationToken stoppingToken = default);

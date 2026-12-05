@@ -8,7 +8,6 @@
     Title="Setup Sensor">
 
     <views:BaseContentPage.Resources>
-        <toolkit:InvertedBoolConverter x:Key="InvertedBoolConverter" />
     </views:BaseContentPage.Resources>
 
     <Grid RowDefinitions="Auto, *">
@@ -61,11 +60,11 @@
         </Border>
 
                 <VerticalStackLayout
-                    IsVisible="{Binding BleService.IsConnected, Converter={StaticResource InvertedBoolConverter}}"
+                    IsVisible="{Binding !BleService.IsConnected}"
                     Spacing="10">
                     <Button Text="Start Scanning"
                             Command="{Binding StartScanCommand}"
-                            IsVisible="{Binding IsScanning, Converter={StaticResource InvertedBoolConverter}}"
+                            IsVisible="{Binding !IsScanning}"
                             BackgroundColor="#2196F3" CornerRadius="25" />
 
                     <Button Text="Stop Scanning"

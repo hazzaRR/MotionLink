@@ -3,6 +3,7 @@ using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
+using LiveChartsCore.SkiaSharpView.Painting.Effects;
 using Microsoft.Extensions.Logging;
 using MotionLink.Models;
 using MotionLink.Repositories;
@@ -15,9 +16,13 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
     private const double TempoScaleMax = 6;
     private const double TempoReferenceMin = 2.5;
     private const double TempoReferenceMax = 3.5;
+    private static readonly SKColor CurrentSwingColor = SKColor.Parse("#3C82C7");
+    private static readonly SKColor ReferenceSwingColor = SKColor.Parse("#B65AC2");
 
     private readonly ILogger<SwingDetailViewModel> _logger;
     private readonly IMotionLinkRepository _repo;
+    private SwingTrace? _comparison;
+    private int _comparisonRequest;
 
     [ObservableProperty]
     private int? _id;
@@ -25,7 +30,21 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTempo), nameof(ShowTempoReference), nameof(TempoMarkerBounds),
         nameof(TempoDisplay), nameof(TempoTimingDisplay), nameof(TempoFeedback))]
+    [NotifyPropertyChangedFor(nameof(HasMetrics), nameof(PeakRotationDisplay), nameof(PeakAccelerationDisplay),
+        nameof(ClubheadSpeedDisplay), nameof(FaceDriftDisplay))]
     private Swing? _selectedSwing;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChooseComparison))]
+    private ComparisonChoice[] _comparisonChoices = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasComparisonMessage))]
+    private string? _comparisonMessage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasComparison))]
+    private string? _comparisonTiming;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTimeline))]
@@ -45,9 +64,7 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
     [ObservableProperty]
     private ISeries[] _gyroSeries = [];
 
-    private double? TempoRatio => SelectedSwing?.TempoRatio is double ratio && double.IsFinite(ratio) && ratio > 0
-        ? ratio
-        : null;
+    private double? TempoRatio => SelectedSwing is { HasTempo: true } swing ? swing.TempoRatio : null;
 
     public bool HasTempo => TempoRatio.HasValue;
     public bool ShowTempoReference => HasTempo &&
@@ -55,7 +72,7 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
     public Rect TempoMarkerBounds => new(Math.Min((TempoRatio ?? 0) / TempoScaleMax, 1), 0.5, 4, 22);
     public Rect TempoReferenceBounds => new(0.5, 0.5, (TempoReferenceMax - TempoReferenceMin) / TempoScaleMax, 10);
     public string TempoReferenceDisplay => $"Full-swing reference {TempoReferenceMin:F1}:1–{TempoReferenceMax:F1}:1";
-    public string? TempoDisplay => TempoRatio is double ratio ? $"{ratio:F2}:1" : null;
+    public string? TempoDisplay => SelectedSwing?.TempoDisplay;
 
     public string? TempoTimingDisplay =>
         SelectedSwing?.BackswingDurationMs is > 0 and var backswing &&
@@ -75,6 +92,21 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
     public bool HasTimeline => TimelineSeries.Length > 0;
     public bool HasPhaseMarkers => PhaseMarkers is not null;
     public bool HasSensorData => AccelSeries.Length > 0;
+    public bool HasMetrics => SelectedSwing is not null;
+    public bool CanChooseComparison => ComparisonChoices.Length > 1;
+    public bool HasComparison => ComparisonTiming is not null;
+    public bool HasComparisonMessage => ComparisonMessage is not null;
+
+    public string? PeakRotationDisplay => SelectedSwing is { } swing ? $"{swing.PeakRotation:F0} °/s" : null;
+    public string? PeakAccelerationDisplay => SelectedSwing?.PeakAccelerationDisplay;
+    public string ClubheadSpeedDisplay => SelectedSwing?.ClubheadSpeedValue ?? "—";
+    public string FaceDriftDisplay => SelectedSwing?.FaceAngleDriftDeg switch
+    {
+        > 0 and var angle => $"{angle:F1}° open",
+        < 0 and var angle => $"{-angle:F1}° closed",
+        0 => "0.0°",
+        _ => "—"
+    };
 
     public Axis[] TimelineTimeAxes { get; } =
     [
@@ -97,11 +129,23 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
         if (Id is not int id)
             return;
 
+        if (SelectedSwing?.Id == id)
+        {
+            OnPropertyChanged(nameof(PeakAccelerationDisplay));
+            OnPropertyChanged(nameof(ClubheadSpeedDisplay));
+            return;
+        }
+
         var swing = await _repo.GetSwingByIdAsync(id);
         if (Id != id)
             return;
 
         SelectedSwing = swing;
+        _comparisonRequest++;
+        _comparison = null;
+        ComparisonChoices = [];
+        ComparisonMessage = null;
+        ComparisonTiming = null;
         TimelineSeries = [];
         TimelineSections = [];
         PhaseMarkers = null;
@@ -132,6 +176,83 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
         ];
 
         BuildTimeline(swing);
+        if (!HasPhaseMarkers)
+            return;
+
+        if (swing.ClubId is null && string.IsNullOrWhiteSpace(swing.ClubName))
+        {
+            ComparisonMessage = "A recorded club is needed to compare this swing.";
+            return;
+        }
+
+        try
+        {
+            var comparableSwings = await _repo.GetComparableSwingsAsync(swing);
+            if (SelectedSwing != swing || Id != id)
+                return;
+
+            if (comparableSwings.Count == 0)
+            {
+                ComparisonMessage = "Record another swing with this club to compare.";
+                return;
+            }
+
+            ComparisonChoices =
+            [
+                new ComparisonChoice(null, "No comparison"),
+                .. comparableSwings.Select(candidate => new ComparisonChoice(candidate.Id,
+                    candidate.TempoRatio is double ratio
+                        ? $"{candidate.TakeawayTime:g} · {ratio:F2}:1 · #{candidate.Id}"
+                        : $"{candidate.TakeawayTime:g} · #{candidate.Id}"))
+            ];
+        }
+        catch (Exception ex)
+        {
+            if (SelectedSwing == swing && Id == id)
+                ComparisonMessage = "Could not load comparison swings.";
+            _logger.LogError(ex, "Could not load comparisons for swing {SwingId}", id);
+        }
+    }
+
+    public async Task SelectComparisonAsync(ComparisonChoice? choice)
+    {
+        if (SelectedSwing is not { } current || !CanChooseComparison)
+            return;
+
+        int request = ++_comparisonRequest;
+        if (_comparison is not null)
+        {
+            _comparison = null;
+            BuildTimeline(current);
+        }
+
+        ComparisonMessage = null;
+        if (choice?.SwingId is not int comparisonId)
+            return;
+
+        ComparisonMessage = "Loading comparison…";
+        try
+        {
+            var reference = await _repo.GetSwingByIdAsync(comparisonId);
+            if (request != _comparisonRequest || Id != current.Id)
+                return;
+
+            if (reference is null || GetSwingTrace(reference) is not { Impact: not null } trace)
+            {
+                ComparisonMessage = "This reference swing has no usable impact timing.";
+                return;
+            }
+
+            _comparison = trace;
+            ComparisonMessage = null;
+            BuildTimeline(current);
+        }
+        catch (Exception ex)
+        {
+            if (request == _comparisonRequest && Id == current.Id)
+                ComparisonMessage = "Could not load the reference swing.";
+            _logger.LogError(ex, "Could not load reference swing {SwingId}", comparisonId);
+        }
     }
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -141,10 +262,56 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
 
     private void BuildTimeline(Swing swing)
     {
+        if (GetSwingTrace(swing) is not { } current)
+            return;
+
+        var comparison = _comparison;
+        var timeAxis = TimelineTimeAxes[0];
+        timeAxis.MinLimit = comparison is null ? 0 : null;
+        timeAxis.MinStep = comparison is null ? 0.1 : 0.5;
+        timeAxis.ForceStepToMin = comparison is not null;
+        double origin = comparison is null ? 0 : current.Impact!.Value;
+        if (current.Top is double top && current.Impact is double impact)
+        {
+            TimelineSections =
+            [
+                CreatePhaseSection(-origin, top - origin, new SKColor(82, 140, 224)),
+                CreatePhaseSection(top - origin, impact - origin, new SKColor(227, 139, 66)),
+                CreatePhaseSection(impact - origin, current.Points[^1].X!.Value - origin, new SKColor(50, 167, 131)),
+                CreatePhaseMarker(top - origin),
+                CreatePhaseMarker(impact - origin)
+            ];
+            if (comparison is null)
+                PhaseMarkers = $"Top {top:F2} s   ·   Detected impact {impact:F2} s";
+        }
+
+        var currentSeries = CreateTimelineSeries(current, "Current swing", CurrentSwingColor, origin, dashed: false);
+        if (comparison is null)
+        {
+            TimelineSeries = [currentSeries];
+            ComparisonTiming = null;
+            return;
+        }
+
+        double currentDownswing = current.Impact!.Value - current.Top!.Value;
+        double referenceDownswing = comparison.Impact!.Value - comparison.Top!.Value;
+        TimelineSections = [.. TimelineSections, CreatePhaseMarker(-referenceDownswing, ReferenceSwingColor)];
+        PhaseMarkers = $"Current top {-currentDownswing:F2} s   ·   Reference top {-referenceDownswing:F2} s";
+        TimelineSeries =
+        [
+            currentSeries,
+            CreateTimelineSeries(comparison, "Reference swing", ReferenceSwingColor, comparison.Impact.Value, dashed: true)
+        ];
+        ComparisonTiming = $"Backswing {FormatTimingDelta(current.Top.Value - comparison.Top.Value)}\n" +
+                           $"Downswing {FormatTimingDelta(currentDownswing - referenceDownswing)}";
+    }
+
+    private static SwingTrace? GetSwingTrace(Swing swing)
+    {
         var timedSamples = swing.Data.Where(sample => sample.TimeStamp != default)
             .OrderBy(sample => sample.TimeStamp).ToArray();
         if (timedSamples.Length < 2 || timedSamples[0].TimeStamp == timedSamples[^1].TimeStamp)
-            return;
+            return null;
 
         var firstTime = timedSamples[0].TimeStamp;
         var lastTime = timedSamples[^1].TimeStamp;
@@ -160,48 +327,50 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
             .Where(point => point.Y is double speed && double.IsFinite(speed))
             .ToArray();
         if (points.Length < 2 || points[0].X == points[^1].X)
-            return;
+            return null;
 
-        double? topSeconds = null;
-        double? impactSeconds = null;
-        if (hasPhases)
+        return new SwingTrace(points, hasPhases ? ElapsedSeconds(swing.TopTime!.Value) : null,
+            hasPhases ? ElapsedSeconds(swing.ImpactTime!.Value) : null);
+    }
+
+    private static LineSeries<ObservablePoint> CreateTimelineSeries(
+        SwingTrace trace, string name, SKColor color, double origin, bool dashed)
+    {
+        var stroke = new SolidColorPaint(color) { StrokeThickness = 3 };
+        if (dashed)
+            stroke.PathEffect = new DashEffect([7, 4]);
+
+        return new LineSeries<ObservablePoint>
         {
-            topSeconds = ElapsedSeconds(swing.TopTime!.Value);
-            impactSeconds = ElapsedSeconds(swing.ImpactTime!.Value);
-            TimelineSections =
-            [
-                CreatePhaseSection(0, topSeconds.Value, new SKColor(82, 140, 224)),
-                CreatePhaseSection(topSeconds.Value, impactSeconds.Value, new SKColor(227, 139, 66)),
-                CreatePhaseSection(impactSeconds.Value, ElapsedSeconds(lastTime), new SKColor(50, 167, 131)),
-                CreatePhaseMarker(topSeconds.Value),
-                CreatePhaseMarker(impactSeconds.Value)
-            ];
-            PhaseMarkers = $"Top {topSeconds:F2} s   ·   Detected impact {impactSeconds:F2} s";
-        }
-
-        TimelineSeries =
-        [
-            new LineSeries<ObservablePoint>
+            Values = origin == 0 ? trace.Points : trace.Points.Select(point => new ObservablePoint(point.X - origin, point.Y)).ToArray(),
+            Name = name,
+            GeometrySize = 0,
+            Fill = null,
+            LineSmoothness = 0,
+            Stroke = stroke,
+            XToolTipLabelFormatter = point => $"{point.Coordinate.SecondaryValue:F2} s",
+            YToolTipLabelFormatter = point =>
             {
-                Values = points,
-                Name = "Rotational speed",
-                GeometrySize = 0,
-                Fill = null,
-                LineSmoothness = 0,
-                Stroke = new SolidColorPaint(new SKColor(60, 130, 199)) { StrokeThickness = 3 },
-                XToolTipLabelFormatter = point => $"{point.Coordinate.SecondaryValue:F2} s",
-                YToolTipLabelFormatter = point =>
-                {
-                    var seconds = point.Coordinate.SecondaryValue;
-                    string? phase = topSeconds is null ? null
-                        : seconds < topSeconds ? "Backswing"
-                        : seconds < impactSeconds ? "Downswing"
-                        : "Follow-through";
-                    return phase is null ? $"{point.Coordinate.PrimaryValue:F0} °/s"
-                        : $"{phase} · {point.Coordinate.PrimaryValue:F0} °/s";
-                }
+                var seconds = point.Coordinate.SecondaryValue + origin;
+                string? phase = trace.Top is null ? null
+                    : seconds < trace.Top ? "Backswing"
+                    : seconds < trace.Impact ? "Downswing"
+                    : "Follow-through";
+                var speed = $"{point.Coordinate.PrimaryValue:F0} °/s";
+                return phase is null ? $"{name} · {speed}" : $"{name} · {phase} · {speed}";
             }
-        ];
+        };
+    }
+
+    private static string FormatTimingDelta(double seconds)
+    {
+        double milliseconds = Math.Round(seconds * 1000);
+        return milliseconds switch
+        {
+            < 0 => $"{-milliseconds:F0} ms shorter",
+            > 0 => $"{milliseconds:F0} ms longer",
+            _ => "same duration"
+        };
     }
 
     private static RectangularSection CreatePhaseSection(double from, double to, SKColor color) => new()
@@ -218,6 +387,13 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
         Stroke = new SolidColorPaint(new SKColor(118, 127, 142)) { StrokeThickness = 1.5f }
     };
 
+    private static RectangularSection CreatePhaseMarker(double seconds, SKColor color) => new()
+    {
+        Xi = seconds,
+        Xj = seconds,
+        Stroke = new SolidColorPaint(color) { StrokeThickness = 1.5f, PathEffect = new DashEffect([5, 4]) }
+    };
+
     private static LineSeries<double> CreateSensorSeries(IEnumerable<double> values, string name, SKColor color) => new()
     {
         Values = values.ToArray(),
@@ -225,4 +401,8 @@ public partial class SwingDetailViewModel : BaseViewModel, IQueryAttributable
         GeometrySize = 0,
         Stroke = new SolidColorPaint(color) { StrokeThickness = 4 }
     };
+
+    public sealed record ComparisonChoice(int? SwingId, string Label);
+
+    private sealed record SwingTrace(ObservablePoint[] Points, double? Top, double? Impact);
 }

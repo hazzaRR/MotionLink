@@ -30,11 +30,44 @@
 
     <ScrollView>
         <VerticalStackLayout Padding="20" Spacing="16">
-            <VerticalStackLayout Spacing="4">
-                <Label Text="{Binding SelectedSwing.ClubName}" FontSize="22" FontAttributes="Bold" />
-                <Label Text="{Binding SelectedSwing.ClubheadSpeedDisplay}" Style="{StaticResource SupportingText}" />
-                <Label Text="{Binding SelectedSwing.FaceAngleDisplay}" Style="{StaticResource SupportingText}" />
-            </VerticalStackLayout>
+            <Label Text="{Binding SelectedSwing.ClubName}" FontSize="22" FontAttributes="Bold" />
+
+            <Border Style="{StaticResource SwingStatsCard}" Stroke="{StaticResource SwingStatsOutline}"
+                    IsVisible="{Binding HasMetrics}">
+                <Grid ColumnDefinitions="4,*" ColumnSpacing="12">
+                    <BoxView Style="{StaticResource SwingStatsAccent}" />
+                    <VerticalStackLayout Grid.Column="1" Spacing="10">
+                        <Label Text="Swing stats" Style="{StaticResource SectionHeading}"
+                               SemanticProperties.HeadingLevel="Level2" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                            <Border Style="{StaticResource SwingMetricTile}">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="Peak rotation" Style="{StaticResource SwingMetricLabel}" />
+                                    <Label Text="{Binding PeakRotationDisplay}" Style="{StaticResource SwingMetricValue}" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource SwingMetricTile}">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="Peak acceleration" Style="{StaticResource SwingMetricLabel}" />
+                                    <Label Text="{Binding PeakAccelerationDisplay}" Style="{StaticResource SwingMetricValue}" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Row="1" Style="{StaticResource SwingMetricTile}">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="Est. clubhead speed" Style="{StaticResource SwingMetricLabel}" />
+                                    <Label Text="{Binding ClubheadSpeedDisplay}" Style="{StaticResource SwingMetricValue}" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource SwingMetricTile}">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="Face drift" Style="{StaticResource SwingMetricLabel}" />
+                                    <Label Text="{Binding FaceDriftDisplay}" Style="{StaticResource SwingMetricValue}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
 
             <Border Style="{StaticResource DetailCard}">
                 <VerticalStackLayout Spacing="8">
@@ -84,6 +117,31 @@
                            SemanticProperties.HeadingLevel="Level2" />
 
                     <VerticalStackLayout IsVisible="{Binding HasTimeline}" Spacing="8">
+                        <Picker Title="Choose a same-club swing"
+                                IsVisible="{Binding CanChooseComparison}"
+                                ItemsSource="{Binding ComparisonChoices}"
+                                ItemDisplayBinding="{Binding Label}"
+                                SelectedIndexChanged="OnComparisonChanged"
+                                SemanticProperties.Description="Reference swing" />
+                        <Label Text="{Binding ComparisonMessage}" IsVisible="{Binding HasComparisonMessage}"
+                               Style="{StaticResource SupportingText}" />
+
+                        <VerticalStackLayout IsVisible="{Binding HasComparison}" Spacing="6">
+                            <Label Text="Both swings aligned at detected impact (0 s)"
+                                   Style="{StaticResource SupportingText}" />
+                            <FlexLayout Wrap="Wrap" AlignItems="Center">
+                                <HorizontalStackLayout Spacing="5" Margin="0,0,12,4">
+                                    <BoxView Color="#3C82C7" WidthRequest="16" HeightRequest="3" VerticalOptions="Center" />
+                                    <Label Text="Current swing" Style="{StaticResource SupportingText}" />
+                                </HorizontalStackLayout>
+                                <HorizontalStackLayout Spacing="3" Margin="0,0,0,4">
+                                    <BoxView Color="#B65AC2" WidthRequest="6" HeightRequest="3" VerticalOptions="Center" />
+                                    <BoxView Color="#B65AC2" WidthRequest="6" HeightRequest="3" VerticalOptions="Center" />
+                                    <Label Text="Reference swing" Margin="2,0,0,0" Style="{StaticResource SupportingText}" />
+                                </HorizontalStackLayout>
+                            </FlexLayout>
+                        </VerticalStackLayout>
+
                         <Label Text="Rotational speed (°/s)" Style="{StaticResource SupportingText}" />
                         <lvc:CartesianChart HeightRequest="240"
                                             Series="{Binding TimelineSeries}"
@@ -112,6 +170,11 @@
                             </FlexLayout>
 
                             <Label Text="{Binding PhaseMarkers}" Style="{StaticResource SupportingText}" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout IsVisible="{Binding HasComparison}" Spacing="4">
+                            <Label Text="Timing change from reference" FontAttributes="Bold" />
+                            <Label Text="{Binding ComparisonTiming}" Style="{StaticResource SupportingText}" />
                         </VerticalStackLayout>
 
                         <Label Text="Phase timing is unavailable for this swing."

@@ -1,114 +1,92 @@
 <views:BaseContentPage
     xmlns:views="clr-namespace:MotionLink.Views"
     x:Class="MotionLink.Views.HistoryView"
-    x:Name="historyPage"
     Title="Session History">
-    <Grid RowDefinitions="Auto, *">
-        <ScrollView Grid.Row="1" Padding="15">
-            <VerticalStackLayout Spacing="15">
-                <Border Padding="6"
-                BackgroundColor="#E3F2FD"
-                StrokeThickness="0"
-                Margin="0,6,0,0"
-                StrokeShape="RoundRectangle 6">
-                    <Label Text="{Binding Histories.Count, StringFormat='Sessions: {0}'}"
-                    FontAttributes="Bold"
-                    FontSize="12"
-                    TextColor="#1565C0" />
-                </Border>
-                <VerticalStackLayout Spacing="10">
-                    <CollectionView ItemsSource="{Binding Histories}"                         
+
+    <Grid RowDefinitions="Auto,*" Padding="20,12,20,0" RowSpacing="12">
+        <Label Text="{Binding Histories.Count, StringFormat='Sessions: {0}'}"
+               Style="{StaticResource SwingMetricLabel}" />
+
+        <CollectionView Grid.Row="1"
+                        ItemsSource="{Binding Histories}"
                         SelectedItem="{Binding SelectedSession, Mode=TwoWay}"
                         SelectionMode="Single"
-                        SelectionChangedCommand="{Binding NavigateToSelectedDetailCommand}" Margin="0,10">
-                        <CollectionView.EmptyView>
-                            <VerticalStackLayout HorizontalOptions="Center" Padding="40">
-                                <Label Text="No sessions yet..." HorizontalOptions="Center" TextColor="Gray" />
-                                <Button Text="Open Dashboard"
-                                        Command="{Binding NavigateToDashboardCommand}"
-                                        Margin="0,20" BackgroundColor="#4CAF50" HeightRequest="60" CornerRadius="30" />
-                            </VerticalStackLayout>
-                        </CollectionView.EmptyView>
-                        <CollectionView.ItemTemplate>
-                            <DataTemplate>
-                                <SwipeView>
-                                    <SwipeView.LeftItems>
-                                            <SwipeItems>
-                                            <SwipeItemView
-                                                Command="{Binding Source={RelativeSource AncestorType={x:Type views:HistoryView}}, Path=BindingContext.DeleteSessionCommand}"
-                                                CommandParameter="{Binding .}">
-                                                <Border
-                                                    BackgroundColor="Red"
-                                                    Padding="14"
-                                                    StrokeShape="RoundRectangle 12">
-                                                <Label Text="Delete"
-                                                    TextColor="White"
-                                                    VerticalOptions="Center"
-                                                    HorizontalOptions="Start" />
-                                                </Border>
-                                            </SwipeItemView>
+                        SelectionChangedCommand="{Binding NavigateToSelectedDetailCommand}">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="12" />
+            </CollectionView.ItemsLayout>
 
-                                        </SwipeItems>
-                                     </SwipeView.LeftItems>
-                                    <Border Margin="0,8"
-                                        Padding="14"
-                                        Stroke="#CCCCCC"
-                                        StrokeThickness="1.5"
-                                        BackgroundColor="#FFFFFF"
-                                        StrokeShape="RoundRectangle 12">
-                                        <Grid ColumnDefinitions="Auto, *" ColumnSpacing="15">
-                                            <BoxView WidthRequest="6"
-                                                 BackgroundColor="#1E88E5"
-                                                 CornerRadius="3"
-                                                 VerticalOptions="Fill" />
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <SwipeView>
+                        <SwipeView.LeftItems>
+                            <SwipeItems>
+                                <SwipeItemView
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type views:HistoryView}}, Path=BindingContext.DeleteSessionCommand}"
+                                    CommandParameter="{Binding .}">
+                                    <Grid BackgroundColor="#D32F2F" Padding="16">
+                                        <Label Text="Delete" TextColor="White"
+                                               VerticalOptions="Center" HorizontalOptions="Center" />
+                                    </Grid>
+                                </SwipeItemView>
+                            </SwipeItems>
+                        </SwipeView.LeftItems>
 
-                                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                        <Border Style="{StaticResource SwingStatsCard}" Stroke="{StaticResource SwingStatsOutline}">
+                            <Grid ColumnDefinitions="4,*" ColumnSpacing="12">
+                                <BoxView Style="{StaticResource SwingStatsAccent}" />
 
-                                                <Label Text="{Binding Name, FallbackValue='Unnamed Session'}"
-                                                   FontAttributes="Bold"
-                                                   FontSize="16"
-                                                   TextColor="#1E1E1E" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="8">
+                                    <Label Text="{Binding DisplayName}" FontSize="18" FontAttributes="Bold" />
 
-                                                <HorizontalStackLayout Spacing="10">
-                                                    <Label Text="Start:"
-                                                       FontSize="11"
-                                                       TextColor="#777" />
-                                                    <Label Text="{Binding DateStart, StringFormat='{}{0:yyyy-MM-dd HH:mm}'}"
-                                                       FontSize="11"
-                                                       TextColor="#444" />
-                                                </HorizontalStackLayout>
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="{Binding DateStart, StringFormat='Started {0:g}'}"
+                                               Style="{StaticResource SwingMetricLabel}" />
+                                        <Label Text="{Binding DateEnd, StringFormat='Ended {0:g}', TargetNullValue='End time not recorded'}"
+                                               Style="{StaticResource SwingMetricLabel}" />
+                                    </VerticalStackLayout>
 
-                                                <HorizontalStackLayout Spacing="10">
-                                                    <Label Text="End:"
-                                                       FontSize="11"
-                                                       TextColor="#777" />
-                                                    <Label Text="{Binding DateEnd, TargetNullValue='--', StringFormat='{}{0:yyyy-MM-dd HH:mm}'}"
-                                                       FontSize="11"
-                                                       TextColor="#444" />
-                                                </HorizontalStackLayout>
-
-                                                <Border Padding="6"
-                                                   BackgroundColor="#E3F2FD"
-                                                   StrokeThickness="0"
-                                                   Margin="0,6,0,0"
-                                                   StrokeShape="RoundRectangle 6">
-                                                    <Label Text="{Binding SwingCount, StringFormat='Swings: {0}'}"
-                                                       FontAttributes="Bold"
-                                                       FontSize="12"
-                                                       TextColor="#1565C0" />
-                                                </Border>
-
+                                    <Grid ColumnDefinitions="3*,*" ColumnSpacing="8">
+                                        <Border Style="{StaticResource SwingMetricTile}">
+                                            <VerticalStackLayout Spacing="3">
+                                                <Label Text="Clubs" Style="{StaticResource SwingMetricLabel}" />
+                                                <Label Text="{Binding ClubsDisplay}" FontSize="16"
+                                                       Style="{StaticResource SwingMetricValue}" />
                                             </VerticalStackLayout>
+                                        </Border>
+                                        <Border Grid.Column="1" Style="{StaticResource SwingMetricTile}">
+                                            <VerticalStackLayout Spacing="3">
+                                                <Label Text="Swings" Style="{StaticResource SwingMetricLabel}" />
+                                                <Label Text="{Binding SwingCount}" Style="{StaticResource SwingMetricValue}" />
+                                            </VerticalStackLayout>
+                                        </Border>
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </SwipeView>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
 
-                                        </Grid>
-                                    </Border>
-                                </SwipeView>
-                            </DataTemplate>
-
-                        </CollectionView.ItemTemplate>
-                    </CollectionView>
-                </VerticalStackLayout>
-            </VerticalStackLayout>
-        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Padding="16,32,16,0" Spacing="16"
+                             HorizontalOptions="Center" VerticalOptions="Start">
+            <VerticalStackLayout.Style>
+                <Style TargetType="VerticalStackLayout">
+                    <Setter Property="IsVisible" Value="False" />
+                    <Style.Triggers>
+                        <MultiTrigger TargetType="VerticalStackLayout">
+                            <MultiTrigger.Conditions>
+                                <BindingCondition Binding="{Binding Histories.Count}" Value="0" />
+                                <BindingCondition Binding="{Binding IsLoading}" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter Property="IsVisible" Value="True" />
+                        </MultiTrigger>
+                    </Style.Triggers>
+                </Style>
+            </VerticalStackLayout.Style>
+            <Label Text="No sessions yet." HorizontalOptions="Center" Style="{StaticResource SwingMetricLabel}" />
+            <Button Text="Open Dashboard" Command="{Binding NavigateToDashboardCommand}" />
+        </VerticalStackLayout>
     </Grid>
 </views:BaseContentPage>

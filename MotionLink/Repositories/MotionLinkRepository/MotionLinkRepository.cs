@@ -129,12 +129,26 @@ public class MotionLinkRepository : IMotionLinkRepository
         try
         {
             await InitialiseAsync(stoppingToken);
-            var sql = @"
-                SELECT s.Id, s.Name, s.DateStart, s.DateEnd, COUNT(sw.Id) as SwingCount 
-                FROM Sessions s 
-                LEFT JOIN Swings sw ON sw.SessionId = s.Id 
-                GROUP BY s.Id
-                ORDER BY s.DateStart DESC, s.Id DESC";
+            const string sql = """
+                WITH ClubNames AS (
+                    SELECT SessionId, MIN(TRIM(ClubName)) AS ClubName
+                    FROM Swings
+                    WHERE TRIM(ClubName) <> ''
+                    GROUP BY SessionId, TRIM(ClubName) COLLATE NOCASE
+                    ORDER BY SessionId, ClubName COLLATE NOCASE
+                ),
+                SessionClubs AS (
+                    SELECT SessionId, GROUP_CONCAT(ClubName, ', ') AS ClubNames
+                    FROM ClubNames
+                    GROUP BY SessionId
+                )
+                SELECT s.Id, s.Name, s.DateStart, s.DateEnd, COUNT(sw.Id) AS SwingCount, sc.ClubNames
+                FROM Sessions s
+                LEFT JOIN Swings sw ON sw.SessionId = s.Id
+                LEFT JOIN SessionClubs sc ON sc.SessionId = s.Id
+                GROUP BY s.Id, sc.ClubNames
+                ORDER BY s.DateStart DESC, s.Id DESC
+                """;
 
             return await _database!.QueryAsync<SessionOverview>(sql);
 
@@ -160,6 +174,23 @@ public class MotionLinkRepository : IMotionLinkRepository
                               .ToListAsync();
 
         return swing;
+    }
+
+    public async Task<List<Swing>> GetComparableSwingsAsync(Swing swing)
+    {
+        if (swing.ClubId is null && string.IsNullOrWhiteSpace(swing.ClubName))
+            return [];
+
+        await InitialiseAsync();
+        return await _database!.QueryAsync<Swing>("""
+            SELECT * FROM Swings sw
+            WHERE sw.Id <> ?
+              AND (sw.ClubId = ? OR
+                   ((sw.ClubId IS NULL OR ? IS NULL) AND sw.ClubName = ? COLLATE NOCASE))
+              AND sw.TakeawayTime < sw.TopTime
+              AND sw.TopTime < sw.ImpactTime
+            ORDER BY sw.TakeawayTime DESC, sw.Id DESC
+            """, swing.Id, swing.ClubId, swing.ClubId, swing.ClubName);
     }
 
     public async Task InitialiseAsync(CancellationToken stoppingToken = default)
