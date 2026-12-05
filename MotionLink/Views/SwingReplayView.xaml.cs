@@ -24,6 +24,12 @@ public partial class SwingReplayView : ContentView
     private double _firstFrame;
     private double _lastFrame;
     private bool _updatingSlider;
+    private bool _fullScreen;
+    private bool _sideBySideLayout;
+    private float _orbitStartYaw;
+    private float _orbitStartPitch;
+
+    public event EventHandler? FullScreenRequested;
 
     public SwingReplay? Replay
     {
@@ -64,6 +70,57 @@ public partial class SwingReplayView : ContentView
         _timer.Stop();
         _playbackClock.Reset();
         PlayButton.Text = "Play at ¼ speed";
+    }
+
+    internal void EnableFullScreen()
+    {
+        _fullScreen = true;
+        FullScreenButton.IsVisible = false;
+        PivotLabel.IsVisible = false;
+        OrbitHint.IsVisible = true;
+        Scene.HeightRequest = -1;
+        var orbit = new PanGestureRecognizer();
+        orbit.PanUpdated += OnCameraDragged;
+        Scene.GestureRecognizers.Add(orbit);
+    }
+
+    internal void CopyPositionFrom(SwingReplayView other)
+    {
+        if (!ReferenceEquals(Replay, other.Replay) || Replay is null)
+            return;
+
+        _club.SideView = other._club.SideView;
+        _club.SetOrbit(other._club.OrbitYaw, other._club.OrbitPitch);
+        UpdateCameraButton();
+        Seek(other.Position);
+    }
+
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+        if (!_fullScreen || width <= 0 || height <= 0)
+            return;
+
+        bool sideBySide = width >= 580 && width > height;
+        if (sideBySide == _sideBySideLayout)
+            return;
+
+        _sideBySideLayout = sideBySide;
+        ReplayContent.ColumnDefinitions.Clear();
+        ReplayContent.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(sideBySide ? 3 : 1, GridUnitType.Star)
+        });
+        if (sideBySide)
+            ReplayContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+
+        ReplayContent.ColumnSpacing = sideBySide ? 14 : 0;
+        Grid.SetColumn(ReplayCaption, sideBySide ? 1 : 0);
+        Grid.SetRow(SceneFrame, sideBySide ? 0 : 1);
+        Grid.SetRowSpan(SceneFrame, sideBySide ? 3 : 1);
+        Grid.SetColumn(ReplayControls, sideBySide ? 1 : 0);
+        Grid.SetRow(ReplayControls, sideBySide ? 1 : 2);
+        ReplayControls.VerticalOptions = sideBySide ? LayoutOptions.Center : LayoutOptions.Fill;
     }
 
     private void LoadReplay(SwingReplay? replay)
@@ -173,10 +230,34 @@ public partial class SwingReplayView : ContentView
 
     private void OnCameraClicked(object? sender, EventArgs e)
     {
-        _club.SideView = !_club.SideView;
-        CameraButton.Text = _club.SideView ? "Angled view" : "Side view";
+        _club.SideView = !HasCameraOrbit && !_club.SideView;
+        _club.SetOrbit(0, 0);
+        UpdateCameraButton();
         Scene.Invalidate();
     }
+
+    private void OnCameraDragged(object? sender, PanUpdatedEventArgs e)
+    {
+        switch (e.StatusType)
+        {
+            case GestureStatus.Started:
+                _orbitStartYaw = _club.OrbitYaw;
+                _orbitStartPitch = _club.OrbitPitch;
+                break;
+            case GestureStatus.Running:
+                _club.SetOrbit(_orbitStartYaw - (float)e.TotalX * 0.012f, _orbitStartPitch - (float)e.TotalY * 0.009f);
+                UpdateCameraButton();
+                Scene.Invalidate();
+                break;
+        }
+    }
+
+    private bool HasCameraOrbit => _club.OrbitYaw != 0 || _club.OrbitPitch != 0;
+
+    private void UpdateCameraButton() =>
+        CameraButton.Text = HasCameraOrbit ? "Reset view" : _club.SideView ? "Angled view" : "Side view";
+
+    private void OnFullScreenClicked(object? sender, EventArgs e) => FullScreenRequested?.Invoke(this, EventArgs.Empty);
 
     private void Seek(double position)
     {

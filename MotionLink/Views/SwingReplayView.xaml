@@ -1,41 +1,51 @@
 <ContentView
     x:Class="MotionLink.Views.SwingReplayView">
 
-    <VerticalStackLayout Spacing="10">
+    <Grid>
         <Label x:Name="UnavailableLabel" Text="Orientation replay is unavailable for this swing."
                Style="{StaticResource SwingMetricLabel}" />
 
-        <VerticalStackLayout x:Name="ReplayContent" Spacing="10" IsVisible="False">
-            <Label Text="Club rotation recorded by the sensor, shown around a fixed pivot."
-                   Style="{StaticResource SwingMetricLabel}" />
-            <Label x:Name="ReferenceLabel" IsVisible="False" Style="{StaticResource SwingMetricLabel}" />
+        <Grid x:Name="ReplayContent" RowDefinitions="Auto,*,Auto" RowSpacing="10" IsVisible="False">
+            <VerticalStackLayout x:Name="ReplayCaption" Spacing="6">
+                <Label x:Name="PivotLabel" Text="Club rotation recorded by the sensor, shown around a fixed pivot."
+                       Style="{StaticResource SwingMetricLabel}" />
+                <Label x:Name="ReferenceLabel" IsVisible="False" Style="{StaticResource SwingMetricLabel}" />
+                <Label x:Name="OrbitHint" Text="Drag the scene to rotate the camera." IsVisible="False"
+                       Style="{StaticResource SwingMetricLabel}" />
+                <Button x:Name="FullScreenButton" Text="Open full screen" Clicked="OnFullScreenClicked"
+                        HorizontalOptions="Start"
+                        BackgroundColor="{AppThemeBinding Light=#E3EDF7, Dark=#253D52}"
+                        TextColor="{AppThemeBinding Light=#12578D, Dark=#D9E9F4}" />
+            </VerticalStackLayout>
 
-            <Border StrokeThickness="0" StrokeShape="RoundRectangle 12">
+            <Border x:Name="SceneFrame" Grid.Row="1" StrokeThickness="0" StrokeShape="RoundRectangle 12">
                 <GraphicsView x:Name="Scene" HeightRequest="240"
                               BackgroundColor="{AppThemeBinding Light=#EAF1F7, Dark=#101B26}"
                               SemanticProperties.Description="3D club orientation" />
             </Border>
 
-            <Label x:Name="ShotLabel" Text="Illustrative ball flight" IsVisible="False"
-                   Style="{StaticResource SwingMetricLabel}" />
-            <Label x:Name="PositionLabel" Style="{StaticResource SwingMetricLabel}" />
-            <Slider x:Name="PositionSlider" ValueChanged="OnPositionChanged"
-                    SemanticProperties.Description="Replay position" />
+            <VerticalStackLayout x:Name="ReplayControls" Grid.Row="2" Spacing="7">
+                <Label x:Name="ShotLabel" Text="Illustrative ball flight" IsVisible="False"
+                       Style="{StaticResource SwingMetricLabel}" />
+                <Label x:Name="PositionLabel" Style="{StaticResource SwingMetricLabel}" />
+                <Slider x:Name="PositionSlider" ValueChanged="OnPositionChanged"
+                        SemanticProperties.Description="Replay position" />
 
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button x:Name="PlayButton" Text="Play at ¼ speed" Clicked="OnPlayClicked" />
-                <Button Grid.Column="1" x:Name="CameraButton" Text="Side view" Clicked="OnCameraClicked"
-                        BackgroundColor="{AppThemeBinding Light=#E3EDF7, Dark=#253D52}"
-                        TextColor="{AppThemeBinding Light=#12578D, Dark=#D9E9F4}" />
-            </Grid>
-            <Grid x:Name="MarkerControls" ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button x:Name="TopButton" Text="Go to top" Clicked="OnTopClicked"
-                        BackgroundColor="{AppThemeBinding Light=#E3EDF7, Dark=#253D52}"
-                        TextColor="{AppThemeBinding Light=#12578D, Dark=#D9E9F4}" />
-                <Button Grid.Column="1" x:Name="ImpactButton" Text="Go to impact" Clicked="OnImpactClicked"
-                        BackgroundColor="{AppThemeBinding Light=#E3EDF7, Dark=#253D52}"
-                        TextColor="{AppThemeBinding Light=#12578D, Dark=#D9E9F4}" />
-            </Grid>
-        </VerticalStackLayout>
-    </VerticalStackLayout>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button x:Name="PlayButton" Text="Play at ¼ speed" Clicked="OnPlayClicked" />
+                    <Button Grid.Column="1" x:Name="CameraButton" Text="Side view" Clicked="OnCameraClicked"
+                            BackgroundColor="{AppThemeBinding Light=#E3EDF7, Dark=#253D52}"
+                            TextColor="{AppThemeBinding Light=#12578D, Dark=#D9E9F4}" />
+                </Grid>
+                <Grid x:Name="MarkerControls" ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button x:Name="TopButton" Text="Go to top" Clicked="OnTopClicked"
+                            BackgroundColor="{AppThemeBinding Light=#E3EDF7, Dark=#253D52}"
+                            TextColor="{AppThemeBinding Light=#12578D, Dark=#D9E9F4}" />
+                    <Button Grid.Column="1" x:Name="ImpactButton" Text="Go to impact" Clicked="OnImpactClicked"
+                            BackgroundColor="{AppThemeBinding Light=#E3EDF7, Dark=#253D52}"
+                            TextColor="{AppThemeBinding Light=#12578D, Dark=#D9E9F4}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
 </ContentView>

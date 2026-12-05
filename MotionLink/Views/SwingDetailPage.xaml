@@ -195,7 +195,8 @@
                     <views:SwingReplayView x:Name="OrientationReplay"
                                            Replay="{Binding Replay}"
                                            ReferenceReplay="{Binding ReferenceReplay}"
-                                           HasReferenceSelection="{Binding HasComparison}" />
+                                           HasReferenceSelection="{Binding HasComparison}"
+                                           FullScreenRequested="OnFullScreenReplayRequested" />
                 </VerticalStackLayout>
             </Border>
 

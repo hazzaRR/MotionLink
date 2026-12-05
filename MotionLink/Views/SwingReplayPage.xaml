@@ -1,0 +1,19 @@
+<ContentPage
+    xmlns:views="clr-namespace:MotionLink.Views"
+    x:Class="MotionLink.Views.SwingReplayPage"
+    Title="Swing replay"
+    Shell.NavBarIsVisible="False"
+    NavigationPage.HasNavigationBar="False"
+    SafeAreaEdges="Container">
+
+    <Grid Padding="14,8,14,12" RowDefinitions="Auto,*" RowSpacing="8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <Label Text="Swing replay" FontSize="22" FontAttributes="Bold" VerticalOptions="Center"
+                   SemanticProperties.HeadingLevel="Level1" />
+            <Button Grid.Column="1" x:Name="CloseButton" Text="Close" Clicked="OnCloseClicked"
+                    BackgroundColor="{AppThemeBinding Light=#E3EDF7, Dark=#253D52}"
+                    TextColor="{AppThemeBinding Light=#12578D, Dark=#D9E9F4}" />
+        </Grid>
+        <views:SwingReplayView Grid.Row="1" x:Name="FullScreenReplay" />
+    </Grid>
+</ContentPage>
