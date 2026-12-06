@@ -20,36 +20,73 @@
                     <Label Text="Right-handed" VerticalOptions="Center" />
                     <Switch Grid.Column="1" IsToggled="{Binding IsRightHanded}" />
                 </Grid>
-                <Label Text="Theme" />
-                <Picker ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme}" />
-                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12">
-                    <Label Text="Speed unit" />
-                    <Label Grid.Column="1" Text="Acceleration unit" />
-                    <Picker Grid.Row="1" ItemsSource="{Binding SpeedUnits}" SelectedItem="{Binding SpeedUnit}" />
-                    <Picker Grid.Row="1" Grid.Column="1" ItemsSource="{Binding AccelerationUnits}"
-                            SelectedItem="{Binding AccelerationUnit}" />
-                </Grid>
-
-                <Label Text="Golf bag" FontSize="20" FontAttributes="Bold" Margin="0,10,0,0" />
-                <Grid ColumnDefinitions="*,90,56" ColumnSpacing="8">
-                    <Label Text="Club" />
-                    <Label Grid.Column="1" Text="Shaft (in)" HorizontalTextAlignment="End" />
-                    <Label Grid.Column="2" Text="In bag" HorizontalTextAlignment="Center" />
-                </Grid>
-                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Clubs}">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate>
-                            <Grid ColumnDefinitions="*,90,56" ColumnSpacing="8" MinimumHeightRequest="48">
-                                <Label Text="{Binding Name}" VerticalOptions="Center" />
-                                <Entry Grid.Column="1" Text="{Binding ShaftLength}" Keyboard="Numeric"
-                                       HorizontalTextAlignment="End" SemanticProperties.Description="{Binding Name, StringFormat='{}{0} shaft length in inches'}" />
-                                <CheckBox Grid.Column="2" IsChecked="{Binding IsInBag}"
-                                          HorizontalOptions="Center" VerticalOptions="Center"
-                                          SemanticProperties.Description="{Binding Name, StringFormat='{}{0} in bag'}" />
+                <Border Style="{StaticResource SwingStatsCard}" Stroke="{StaticResource SwingStatsOutline}">
+                    <Grid ColumnDefinitions="4,*" ColumnSpacing="12">
+                        <BoxView Style="{StaticResource SwingStatsAccent}" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="8">
+                            <Label Text="Preferences" FontSize="18" FontAttributes="Bold"
+                                   SemanticProperties.HeadingLevel="Level2" />
+                            <Border Style="{StaticResource SwingMetricTile}" Padding="10,6">
+                                <VerticalStackLayout>
+                                    <Label Text="Theme" Style="{StaticResource SwingMetricLabel}" />
+                                    <Picker ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme}"
+                                            SemanticProperties.Description="Theme" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Border Style="{StaticResource SwingMetricTile}" Padding="10,6">
+                                    <Grid RowDefinitions="*,Auto">
+                                        <Label Text="Speed unit" Style="{StaticResource SwingMetricLabel}" />
+                                        <Picker Grid.Row="1" ItemsSource="{Binding SpeedUnits}"
+                                                SelectedItem="{Binding SpeedUnit}" SemanticProperties.Description="Speed unit" />
+                                    </Grid>
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource SwingMetricTile}" Padding="10,6">
+                                    <Grid RowDefinitions="*,Auto">
+                                        <Label Text="Acceleration unit" Style="{StaticResource SwingMetricLabel}" />
+                                        <Picker Grid.Row="1" ItemsSource="{Binding AccelerationUnits}"
+                                                SelectedItem="{Binding AccelerationUnit}"
+                                                SemanticProperties.Description="Acceleration unit" />
+                                    </Grid>
+                                </Border>
                             </Grid>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource SwingStatsCard}" Stroke="{StaticResource SwingStatsOutline}">
+                    <Grid ColumnDefinitions="4,*" ColumnSpacing="12">
+                        <BoxView Style="{StaticResource SwingStatsAccent}" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="8">
+                            <Label Text="Golf bag" FontSize="18" FontAttributes="Bold"
+                                   SemanticProperties.HeadingLevel="Level2" />
+                            <Grid ColumnDefinitions="*,76,56" ColumnSpacing="8" Margin="10,0">
+                                <Label Text="Club" Style="{StaticResource SwingMetricLabel}" />
+                                <Label Grid.Column="1" Text="Shaft (in)" HorizontalTextAlignment="End"
+                                       Style="{StaticResource SwingMetricLabel}" />
+                                <Label Grid.Column="2" Text="In bag" HorizontalTextAlignment="Center"
+                                       Style="{StaticResource SwingMetricLabel}" />
+                            </Grid>
+                            <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Clubs}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource SwingMetricTile}" Padding="10,2">
+                                            <Grid ColumnDefinitions="*,76,56" ColumnSpacing="8" MinimumHeightRequest="48">
+                                                <Label Text="{Binding Name}" FontAttributes="Bold" VerticalOptions="Center" />
+                                                <Entry Grid.Column="1" Text="{Binding ShaftLength}" Keyboard="Numeric"
+                                                       HorizontalTextAlignment="End"
+                                                       SemanticProperties.Description="{Binding Name, StringFormat='{}{0} shaft length in inches'}" />
+                                                <CheckBox Grid.Column="2" IsChecked="{Binding IsInBag}"
+                                                          HorizontalOptions="Center" VerticalOptions="Center"
+                                                          SemanticProperties.Description="{Binding Name, StringFormat='{}{0} in bag'}" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
             </VerticalStackLayout>
         </ScrollView>
         <VerticalStackLayout Grid.Row="1" Padding="20,8,20,16" Spacing="6">
